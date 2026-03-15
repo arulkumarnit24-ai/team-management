@@ -1,0 +1,1777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>TeamSync Portal</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     FIREBASE CONFIGURATION  ←  EDIT ONLY THIS BLOCK
+     ───────────────────────────────────────────────────────────────────────────
+     HOW TO GET THESE VALUES (5 steps):
+       1. Go to  https://console.firebase.google.com
+       2. Open your project  →  click the ⚙️ gear icon  →  "Project settings"
+       3. Scroll down to "Your apps"  →  click your Web app  (</> icon)
+          (If no web app exists: click "Add app" → choose Web → register it)
+       4. Under "SDK setup and configuration" select "Config"
+       5. Copy each value below from the firebaseConfig object shown there
+
+     HOW TO ADD THEM HERE:
+       Replace each  "PASTE_…_HERE"  string below with your real value.
+       Keep the double-quotes.  Save the file.  That's it — done!
+     ═══════════════════════════════════════════════════════════════════════════ -->
+<script type="module">
+  try {
+    // ── Firebase SDK — browser CDN imports (NOT npm) ───────────────────────────
+    const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+    const { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+            signOut, onAuthStateChanged, updatePassword,
+            EmailAuthProvider, reauthenticateWithCredential }
+      = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
+    const { getFirestore, collection, doc, setDoc, getDoc, getDocs, addDoc,
+            updateDoc, deleteDoc, onSnapshot, query, where, serverTimestamp, orderBy }
+      = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+
+    // ── FIREBASE CONFIG ────────────────────────────────────────────────────────
+    const firebaseConfig = {
+      apiKey:            "AIzaSyBTUUAF_TeTXIhGciPotD64OowxE6WI6rE",
+      authDomain:        "team-managment-896e1.firebaseapp.com",
+      projectId:         "team-managment-896e1",
+      storageBucket:     "team-managment-896e1.firebasestorage.app",
+      messagingSenderId: "774951692695",
+      appId:             "1:774951692695:web:c8d5769f2f980616bbfcd2"
+    };
+
+    const app  = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db   = getFirestore(app);
+
+    const DEMO_MODE = false;
+    const demoStore = { members:[], tasks:[], roadmaps:[], hackathons:[], reports:[] };
+
+    window._fb = {
+      app, auth, db,
+      createUserWithEmailAndPassword, signInWithEmailAndPassword,
+      signOut, onAuthStateChanged,
+      updatePassword, EmailAuthProvider, reauthenticateWithCredential,
+      collection, doc, setDoc, getDoc, getDocs, addDoc,
+      updateDoc, deleteDoc, onSnapshot, query, where, serverTimestamp, orderBy,
+      DEMO_MODE, demoStore
+    };
+
+    console.log("✅ Firebase ready — project:", firebaseConfig.projectId);
+
+  } catch(err) {
+    console.error("Firebase init error:", err);
+    // Show error on the page itself so user can see what went wrong
+    window._fbError = err.message;
+    // Still expose a DEMO_MODE flag so the app doesn't hang
+    window._fb = {
+      DEMO_MODE: true,
+      demoStore: { members:[], tasks:[], roadmaps:[], hackathons:[], reports:[] }
+    };
+  }
+</script>
+
+<style>
+/* ── Root Variables ──────────────────────────────────────────────────────────── */
+:root{
+  --bg:#0a0c14;
+  --surface:#111422;
+  --surface2:#181d2e;
+  --surface3:#1e2540;
+  --border:#242a40;
+  --accent:#6c63ff;
+  --accent2:#00e5c0;
+  --accent3:#ff6b6b;
+  --accent4:#ffd166;
+  --text:#eef0f8;
+  --text2:#8a90b0;
+  --text3:#545a7a;
+  --radius:14px;
+  --radius-sm:8px;
+  --shadow:0 8px 32px rgba(0,0,0,.45);
+  --shadow-card:0 4px 20px rgba(0,0,0,.35);
+  --transition:.22s cubic-bezier(.4,0,.2,1);
+  --font-head:'Syne',sans-serif;
+  --font-body:'DM Sans',sans-serif;
+
+  /* Role colours */
+  --role-captain:#ffd166;
+  --role-manager:#6c63ff;
+  --role-vice:#00e5c0;
+  --role-strategist:#ff6b6b;
+  --role-member:#8a90b0;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--font-body);
+  font-size:15px;
+  min-height:100vh;
+  overflow-x:hidden;
+}
+
+/* ── Scrollbar ───────────────────────────────────────────────────────────────── */
+::-webkit-scrollbar{width:6px;height:6px;}
+::-webkit-scrollbar-track{background:var(--surface);}
+::-webkit-scrollbar-thumb{background:var(--surface3);border-radius:99px;}
+
+/* ── Utility ──────────────────────────────────────────────────────────────────── */
+.hidden{display:none!important;}
+.flex{display:flex;}
+.items-center{align-items:center;}
+.gap-1{gap:.4rem;} .gap-2{gap:.8rem;} .gap-3{gap:1.2rem;} .gap-4{gap:1.6rem;}
+.mt-1{margin-top:.4rem;} .mt-2{margin-top:.8rem;} .mt-3{margin-top:1.2rem;} .mt-4{margin-top:1.6rem;}
+.mb-2{margin-bottom:.8rem;} .mb-3{margin-bottom:1.2rem;} .mb-4{margin-bottom:1.6rem;}
+.w-full{width:100%;}
+.text-sm{font-size:13px;} .text-xs{font-size:11px;}
+.text-muted{color:var(--text2);}
+.fw-600{font-weight:600;}
+.font-head{font-family:var(--font-head);}
+.truncate{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+
+/* ── Badge / Pill ────────────────────────────────────────────────────────────── */
+.badge{
+  display:inline-flex;align-items:center;gap:.3rem;
+  padding:.18rem .65rem;border-radius:99px;
+  font-size:11px;font-weight:600;letter-spacing:.03em;
+  text-transform:uppercase;
+}
+.badge-captain  {background:rgba(255,209,102,.15);color:var(--role-captain);}
+.badge-manager  {background:rgba(108,99,255,.18);color:var(--role-manager);}
+.badge-vice     {background:rgba(0,229,192,.12);color:var(--role-vice);}
+.badge-strategist{background:rgba(255,107,107,.15);color:var(--role-strategist);}
+.badge-member   {background:rgba(138,144,176,.12);color:var(--role-member);}
+.badge-pending  {background:rgba(255,209,102,.12);color:var(--accent4);}
+.badge-progress {background:rgba(108,99,255,.15);color:var(--accent);}
+.badge-completed{background:rgba(0,229,192,.12);color:var(--accent2);}
+
+/* ── Buttons ─────────────────────────────────────────────────────────────────── */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:.5rem;
+  padding:.55rem 1.3rem;border-radius:var(--radius-sm);border:none;
+  font-family:var(--font-body);font-size:14px;font-weight:600;
+  cursor:pointer;transition:all var(--transition);white-space:nowrap;
+}
+.btn-primary{background:var(--accent);color:#fff;}
+.btn-primary:hover{background:#7d75ff;transform:translateY(-1px);box-shadow:0 6px 20px rgba(108,99,255,.4);}
+.btn-teal{background:var(--accent2);color:#0a0c14;}
+.btn-teal:hover{background:#1fffd4;transform:translateY(-1px);}
+.btn-danger{background:rgba(255,107,107,.15);color:var(--accent3);border:1px solid rgba(255,107,107,.25);}
+.btn-danger:hover{background:var(--accent3);color:#fff;}
+.btn-ghost{background:transparent;color:var(--text2);border:1px solid var(--border);}
+.btn-ghost:hover{border-color:var(--accent);color:var(--accent);}
+.btn-sm{padding:.35rem .9rem;font-size:13px;}
+.btn-icon{width:34px;height:34px;padding:0;border-radius:var(--radius-sm);}
+
+/* ── Form Elements ───────────────────────────────────────────────────────────── */
+.form-group{display:flex;flex-direction:column;gap:.4rem;}
+.form-group label{font-size:13px;font-weight:600;color:var(--text2);letter-spacing:.03em;}
+input,select,textarea{
+  background:var(--surface3);border:1.5px solid var(--border);border-radius:var(--radius-sm);
+  color:var(--text);font-family:var(--font-body);font-size:14px;
+  padding:.65rem 1rem;outline:none;
+  transition:border-color var(--transition),box-shadow var(--transition);
+  width:100%;
+}
+input:focus,select:focus,textarea:focus{
+  border-color:var(--accent);
+  box-shadow:0 0 0 3px rgba(108,99,255,.18);
+}
+textarea{resize:vertical;min-height:90px;}
+select option{background:var(--surface2);}
+
+/* ── Card ─────────────────────────────────────────────────────────────────────── */
+.card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);padding:1.4rem;
+  transition:border-color var(--transition),transform var(--transition);
+}
+.card:hover{border-color:var(--surface3);}
+
+/* ── Modal ───────────────────────────────────────────────────────────────────── */
+.modal-overlay{
+  position:fixed;inset:0;z-index:900;
+  background:rgba(0,0,0,.7);backdrop-filter:blur(6px);
+  display:flex;align-items:center;justify-content:center;padding:1rem;
+  opacity:0;pointer-events:none;transition:opacity .25s;
+}
+.modal-overlay.active{opacity:1;pointer-events:all;}
+.modal{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  padding:1.8rem;width:100%;max-width:480px;max-height:90vh;overflow-y:auto;
+  transform:scale(.95) translateY(20px);transition:transform .25s cubic-bezier(.34,1.56,.64,1);
+  box-shadow:var(--shadow);
+}
+.modal-overlay.active .modal{transform:scale(1) translateY(0);}
+.modal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.4rem;}
+.modal-title{font-family:var(--font-head);font-size:1.1rem;font-weight:700;}
+.modal-close{background:none;border:none;color:var(--text2);cursor:pointer;font-size:1.2rem;padding:.2rem;transition:color var(--transition);}
+.modal-close:hover{color:var(--accent3);}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;}
+.form-grid .span-2{grid-column:span 2;}
+
+/* ── Table ───────────────────────────────────────────────────────────────────── */
+.table-wrap{overflow-x:auto;border-radius:var(--radius);border:1px solid var(--border);}
+table{width:100%;border-collapse:collapse;}
+thead tr{background:var(--surface2);}
+th{padding:.85rem 1rem;text-align:left;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--text2);border-bottom:1px solid var(--border);}
+td{padding:.8rem 1rem;border-bottom:1px solid rgba(36,42,64,.6);font-size:14px;vertical-align:middle;}
+tbody tr:last-child td{border-bottom:none;}
+tbody tr{transition:background var(--transition);}
+tbody tr:hover{background:rgba(255,255,255,.025);}
+
+/* ── ─── LOGIN PAGE ─────────────────────────────────────────────────────────── */
+#login-page{
+  min-height:100vh;display:flex;align-items:center;justify-content:center;
+  background:var(--bg);position:relative;overflow:hidden;
+}
+.login-bg{
+  position:absolute;inset:0;
+  background:radial-gradient(ellipse at 20% 50%,rgba(108,99,255,.18) 0%,transparent 60%),
+             radial-gradient(ellipse at 80% 20%,rgba(0,229,192,.12) 0%,transparent 55%),
+             radial-gradient(ellipse at 60% 90%,rgba(255,107,107,.1) 0%,transparent 50%);
+}
+.login-card{
+  position:relative;z-index:1;
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:20px;padding:2.5rem;width:100%;max-width:420px;
+  box-shadow:var(--shadow);
+}
+.login-logo{
+  font-family:var(--font-head);font-size:1.8rem;font-weight:800;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  margin-bottom:.3rem;
+}
+.login-sub{color:var(--text2);font-size:14px;margin-bottom:2rem;}
+.login-err{
+  background:rgba(255,107,107,.1);border:1px solid rgba(255,107,107,.3);
+  color:var(--accent3);padding:.7rem 1rem;border-radius:var(--radius-sm);
+  font-size:13px;margin-top:.8rem;
+}
+
+/* ── SHELL ───────────────────────────────────────────────────────────────────── */
+#app{display:none;min-height:100vh;}
+#app.active{display:flex;}
+
+/* ── SIDEBAR ─────────────────────────────────────────────────────────────────── */
+#sidebar{
+  width:240px;min-width:240px;background:var(--surface);
+  border-right:1px solid var(--border);
+  display:flex;flex-direction:column;
+  position:sticky;top:0;height:100vh;overflow-y:auto;
+  transition:width var(--transition);z-index:200;
+}
+.sidebar-header{padding:1.4rem 1.2rem;border-bottom:1px solid var(--border);}
+.sidebar-brand{
+  font-family:var(--font-head);font-size:1.2rem;font-weight:800;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+.sidebar-brand span{font-size:.65rem;display:block;color:var(--text3);font-family:var(--font-body);-webkit-text-fill-color:var(--text3);}
+.sidebar-user{
+  padding:.9rem 1.2rem;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:.75rem;
+}
+.user-avatar{
+  width:38px;height:38px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--font-head);font-weight:800;font-size:14px;
+  flex-shrink:0;
+}
+.sidebar-user-info{overflow:hidden;}
+.sidebar-user-info .name{font-weight:600;font-size:14px;truncate;}
+.sidebar-nav{flex:1;padding:.8rem 0;}
+.nav-section-label{
+  font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--text3);padding:.5rem 1.2rem;margin-top:.4rem;
+}
+.nav-item{
+  display:flex;align-items:center;gap:.75rem;
+  padding:.65rem 1.2rem;margin:1px .6rem;border-radius:var(--radius-sm);
+  cursor:pointer;transition:all var(--transition);color:var(--text2);font-size:14px;
+}
+.nav-item i{width:18px;text-align:center;font-size:15px;}
+.nav-item:hover{background:var(--surface2);color:var(--text);}
+.nav-item.active{background:rgba(108,99,255,.15);color:var(--accent);font-weight:600;}
+.nav-item.active i{color:var(--accent);}
+.sidebar-footer{padding:1rem 1.2rem;border-top:1px solid var(--border);}
+
+/* ── MAIN CONTENT ────────────────────────────────────────────────────────────── */
+#main{flex:1;overflow-y:auto;display:flex;flex-direction:column;}
+.topbar{
+  height:62px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 1.8rem;position:sticky;top:0;z-index:100;
+  background:rgba(10,12,20,.85);backdrop-filter:blur(12px);
+}
+.topbar-title{font-family:var(--font-head);font-size:1.2rem;font-weight:700;}
+.topbar-actions{display:flex;gap:.6rem;}
+.page-content{padding:1.8rem;flex:1;}
+
+/* ── PAGES ───────────────────────────────────────────────────────────────────── */
+.page{display:none;}
+.page.active{display:block;}
+
+/* ── DASHBOARD ───────────────────────────────────────────────────────────────── */
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:1.1rem;margin-bottom:1.8rem;}
+.stat-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);padding:1.3rem;
+  position:relative;overflow:hidden;
+  transition:transform var(--transition),border-color var(--transition);
+}
+.stat-card::before{
+  content:'';position:absolute;top:0;right:0;
+  width:80px;height:80px;border-radius:50%;
+  filter:blur(30px);opacity:.5;
+}
+.stat-card:nth-child(1)::before{background:var(--accent);}
+.stat-card:nth-child(2)::before{background:var(--accent4);}
+.stat-card:nth-child(3)::before{background:var(--accent2);}
+.stat-card:nth-child(4)::before{background:var(--accent3);}
+.stat-card:hover{transform:translateY(-2px);border-color:var(--surface3);}
+.stat-icon{
+  width:42px;height:42px;border-radius:var(--radius-sm);
+  display:flex;align-items:center;justify-content:center;font-size:18px;
+  margin-bottom:.9rem;
+}
+.stat-value{font-family:var(--font-head);font-size:2rem;font-weight:800;line-height:1;}
+.stat-label{font-size:12px;color:var(--text2);margin-top:.3rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em;}
+.stat-change{font-size:12px;margin-top:.5rem;}
+
+/* Dashboard recent activity */
+.dash-grid{display:grid;grid-template-columns:2fr 1fr;gap:1.4rem;}
+@media(max-width:900px){.dash-grid{grid-template-columns:1fr;}}
+
+/* ── MEMBER CARDS ────────────────────────────────────────────────────────────── */
+.members-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:1.1rem;}
+.member-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);padding:1.3rem;
+  transition:transform var(--transition),border-color var(--transition);
+}
+.member-card:hover{transform:translateY(-2px);border-color:var(--surface3);}
+.member-card-top{display:flex;align-items:center;gap:.9rem;margin-bottom:1rem;}
+.member-avatar{
+  width:48px;height:48px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--font-head);font-weight:800;font-size:16px;flex-shrink:0;
+}
+.member-info .member-name{font-weight:700;font-size:15px;}
+.member-info .member-email{font-size:12px;color:var(--text2);margin-top:.15rem;}
+.member-card-actions{display:flex;gap:.5rem;margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border);}
+
+/* ── ROADMAP ─────────────────────────────────────────────────────────────────── */
+.week-block{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);overflow:hidden;margin-bottom:1rem;
+}
+.week-header{
+  background:var(--surface2);padding:1rem 1.3rem;
+  display:flex;justify-content:space-between;align-items:center;
+  cursor:pointer;
+}
+.week-header h3{font-family:var(--font-head);font-size:.95rem;font-weight:700;}
+.week-tasks{padding:1rem 1.3rem;}
+.task-row{
+  display:flex;align-items:center;gap:.8rem;padding:.6rem .8rem;
+  border-radius:var(--radius-sm);transition:background var(--transition);
+}
+.task-row:hover{background:var(--surface2);}
+.task-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+
+/* ── PROFILE ─────────────────────────────────────────────────────────────────── */
+.profile-hero{
+  background:linear-gradient(135deg,var(--surface2),var(--surface3));
+  border:1px solid var(--border);border-radius:var(--radius);
+  padding:2rem;margin-bottom:1.4rem;
+  display:flex;align-items:center;gap:1.5rem;flex-wrap:wrap;
+}
+.profile-avatar{
+  width:80px;height:80px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--font-head);font-weight:800;font-size:28px;flex-shrink:0;
+  border:3px solid var(--border);
+}
+.profile-info h2{font-family:var(--font-head);font-size:1.4rem;font-weight:800;}
+.profile-info p{color:var(--text2);font-size:14px;margin-top:.2rem;}
+
+/* ── REPORT ──────────────────────────────────────────────────────────────────── */
+.report-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);padding:1.4rem;margin-bottom:1rem;
+}
+.report-header{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:.5rem;margin-bottom:.8rem;}
+.report-from{font-weight:700;font-size:15px;}
+.report-date{font-size:12px;color:var(--text2);}
+
+/* ── NOTIFICATION TOAST ──────────────────────────────────────────────────────── */
+#toast-container{position:fixed;bottom:1.5rem;right:1.5rem;z-index:9999;display:flex;flex-direction:column;gap:.5rem;}
+.toast{
+  background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);
+  padding:.75rem 1.2rem;font-size:14px;color:var(--text);
+  box-shadow:var(--shadow);display:flex;align-items:center;gap:.7rem;
+  animation:slideUp .3s ease;min-width:240px;max-width:360px;
+}
+.toast.success{border-left:3px solid var(--accent2);}
+.toast.error{border-left:3px solid var(--accent3);}
+.toast.info{border-left:3px solid var(--accent);}
+@keyframes slideUp{from{transform:translateY(20px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+
+/* ── Loading ─────────────────────────────────────────────────────────────────── */
+.spinner{
+  width:20px;height:20px;border-radius:50%;
+  border:2px solid var(--border);border-top-color:var(--accent);
+  animation:spin .7s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* ── Responsive ──────────────────────────────────────────────────────────────── */
+@media(max-width:768px){
+  #sidebar{position:fixed;left:-240px;top:0;bottom:0;z-index:500;transition:left var(--transition);}
+  #sidebar.open{left:0;}
+  #main{width:100%;}
+  .topbar{padding:0 1rem;}
+  .page-content{padding:1rem;}
+  .form-grid{grid-template-columns:1fr;}
+  .form-grid .span-2{grid-column:span 1;}
+  .dash-grid{grid-template-columns:1fr;}
+}
+
+/* ─ Chip row ── */
+.chip-row{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.4rem;}
+.chip{
+  background:var(--surface3);border-radius:99px;
+  padding:.2rem .75rem;font-size:12px;font-weight:600;
+  display:flex;align-items:center;gap:.35rem;
+}
+.chip .remove{cursor:pointer;color:var(--text3);}
+.chip .remove:hover{color:var(--accent3);}
+
+/* ─ Empty state ── */
+.empty-state{
+  text-align:center;padding:3rem;color:var(--text2);
+}
+.empty-state i{font-size:2.5rem;opacity:.3;margin-bottom:.8rem;display:block;}
+.empty-state p{font-size:14px;}
+
+/* ─ Change password grid responsive ── */
+@media(max-width:700px){
+  #change-pass-grid{ grid-template-columns:1fr !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- ░░░░░░░░░░░░░░ LOGIN PAGE ░░░░░░░░░░░░░░ -->
+<div id="login-page">
+  <div class="login-bg"></div>
+  <div class="login-card">
+    <div class="login-logo">TeamSync</div>
+    <p class="login-sub">Sign in to your team portal</p>
+    <div style="background:rgba(108,99,255,.1);border:1px solid rgba(108,99,255,.25);border-radius:8px;padding:.7rem 1rem;margin-bottom:1.4rem;font-size:12px;color:#a09bff;line-height:1.6;">
+      <strong>First time?</strong> Simply register on Firebase Auth and sign in — you'll automatically become the <strong>Captain</strong>. After that, add your team members from the Members page.
+    </div>
+
+    <div class="form-group">
+      <label>Email Address</label>
+      <input type="email" id="login-email" placeholder="yourname@team.com"/>
+    </div>
+    <div class="form-group mt-3">
+      <label>Password</label>
+      <input type="password" id="login-password" placeholder="••••••••"/>
+    </div>
+    <button class="btn btn-primary w-full mt-4" id="login-btn" onclick="doLogin()">
+      <i class="fas fa-sign-in-alt"></i> Sign In
+    </button>
+    <div id="login-err" class="login-err hidden"></div>
+
+    <p style="font-size:12px;color:var(--text3);margin-top:1.2rem;text-align:center;">
+      Only registered team members can access this portal.
+    </p>
+
+    <!-- Firebase error banner — shown if Firebase fails to load -->
+    <div id="firebase-error-banner" style="display:none;margin-top:1rem;background:rgba(255,107,107,.1);border:1px solid rgba(255,107,107,.35);border-radius:10px;padding:1rem 1.1rem;">
+      <strong style="color:#ff6b6b;font-size:13px;">⚠️ Firebase Failed to Connect</strong>
+      <p style="font-size:12px;color:#8a90b0;margin-top:.4rem;line-height:1.7;">
+        Error: <span id="firebase-error-msg" style="color:#ff9580;"></span><br/><br/>
+        <strong style="color:#eef0f8;">Most likely cause:</strong> You are opening this file directly from your computer (file://).<br/>
+        Firebase requires a web server. Fix it by:<br/>
+        <strong style="color:#eef0f8;">Option 1</strong> — Install VS Code + <a href="https://marketplace.visualstudio.com/items?itemName=ritwickdey.LiveServer" target="_blank" style="color:#6c63ff;">Live Server extension</a>, right-click the file → "Open with Live Server"<br/>
+        <strong style="color:#eef0f8;">Option 2</strong> — Drag &amp; drop the file on <a href="https://app.netlify.com/drop" target="_blank" style="color:#6c63ff;">netlify.com/drop</a> (free, instant URL)<br/>
+        <strong style="color:#eef0f8;">Option 3</strong> — Also check Firebase Console → Authentication → Sign-in method → Email/Password is <strong style="color:#eef0f8;">Enabled</strong>
+      </p>
+    </div>
+
+    <!-- Setup banner shown when Firebase not yet configured -->
+    <div id="setup-banner" style="display:none;margin-top:1.4rem;background:rgba(255,209,102,.08);border:1px solid rgba(255,209,102,.3);border-radius:10px;padding:1rem 1.1rem;">
+      <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.5rem;">
+        <span style="font-size:16px;">&#9888;&#65039;</span>
+        <strong style="color:#ffd166;font-size:13px;">Firebase Not Connected &mdash; Demo Mode</strong>
+      </div>
+      <p style="font-size:12px;color:#8a90b0;line-height:1.7;margin:0;">
+        Running in demo mode. Data will not be saved.
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- ░░░░░░░░░░░░░░ APP SHELL ░░░░░░░░░░░░░░ -->
+<div id="app">
+
+  <!-- SIDEBAR -->
+  <aside id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-brand">TeamSync<span>PORTAL</span></div>
+    </div>
+
+    <div class="sidebar-user">
+      <div class="user-avatar" id="sb-avatar"></div>
+      <div class="sidebar-user-info">
+        <div class="name truncate" id="sb-name">-</div>
+        <div class="text-xs text-muted" id="sb-role">-</div>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Overview</div>
+      <div class="nav-item active" data-page="dashboard" onclick="navigate('dashboard')">
+        <i class="fas fa-th-large"></i> Dashboard
+      </div>
+
+      <div class="nav-section-label">Team</div>
+      <div class="nav-item" data-page="members" onclick="navigate('members')">
+        <i class="fas fa-users"></i> Members
+      </div>
+      <div class="nav-item" data-page="tasks" onclick="navigate('tasks')">
+        <i class="fas fa-check-square"></i> Tasks
+      </div>
+
+      <div class="nav-section-label">Planning</div>
+      <div class="nav-item" data-page="roadmap" onclick="navigate('roadmap')">
+        <i class="fas fa-map"></i> Roadmap
+      </div>
+      <div class="nav-item" data-page="hackathon" onclick="navigate('hackathon')">
+        <i class="fas fa-code-branch"></i> Hackathons
+      </div>
+      <div class="nav-item" data-page="reports" onclick="navigate('reports')">
+        <i class="fas fa-file-alt"></i> Reports
+      </div>
+
+      <div class="nav-section-label">Account</div>
+      <div class="nav-item" data-page="profile" onclick="navigate('profile')">
+        <i class="fas fa-user-circle"></i> My Profile
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <button class="btn btn-ghost btn-sm w-full" onclick="doLogout()">
+        <i class="fas fa-sign-out-alt"></i> Sign Out
+      </button>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <div id="main">
+    <header class="topbar">
+      <div style="display:flex;align-items:center;gap:.8rem;">
+        <button class="btn btn-ghost btn-icon" style="display:none" id="menu-btn" onclick="toggleSidebar()">
+          <i class="fas fa-bars"></i>
+        </button>
+        <span class="topbar-title" id="topbar-title">Dashboard</span>
+      </div>
+      <div class="topbar-actions" id="topbar-actions"></div>
+    </header>
+
+    <div class="page-content">
+
+      <!-- ─── DASHBOARD ─── -->
+      <div class="page active" id="page-dashboard">
+        <div class="stat-grid">
+          <div class="stat-card">
+            <div class="stat-icon" style="background:rgba(108,99,255,.15);color:var(--accent);">
+              <i class="fas fa-users"></i>
+            </div>
+            <div class="stat-value font-head" id="stat-members">0</div>
+            <div class="stat-label">Total Members</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon" style="background:rgba(255,209,102,.12);color:var(--accent4);">
+              <i class="fas fa-tasks"></i>
+            </div>
+            <div class="stat-value font-head" id="stat-tasks">0</div>
+            <div class="stat-label">Total Tasks</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon" style="background:rgba(0,229,192,.1);color:var(--accent2);">
+              <i class="fas fa-check-circle"></i>
+            </div>
+            <div class="stat-value font-head" id="stat-completed">0</div>
+            <div class="stat-label">Completed</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon" style="background:rgba(255,107,107,.12);color:var(--accent3);">
+              <i class="fas fa-clock"></i>
+            </div>
+            <div class="stat-value font-head" id="stat-pending">0</div>
+            <div class="stat-label">Pending</div>
+          </div>
+        </div>
+
+        <div class="dash-grid">
+          <!-- Recent tasks -->
+          <div class="card">
+            <div class="flex items-center" style="justify-content:space-between;margin-bottom:1rem;">
+              <h3 class="font-head fw-600">Recent Tasks</h3>
+              <button class="btn btn-ghost btn-sm" onclick="navigate('tasks')">View All <i class="fas fa-arrow-right"></i></button>
+            </div>
+            <div id="dash-recent-tasks"><div class="empty-state"><i class="fas fa-inbox"></i><p>No tasks yet</p></div></div>
+          </div>
+          <!-- Team quick view -->
+          <div class="card">
+            <div class="flex items-center" style="justify-content:space-between;margin-bottom:1rem;">
+              <h3 class="font-head fw-600">Team</h3>
+              <button class="btn btn-ghost btn-sm" onclick="navigate('members')">View All</button>
+            </div>
+            <div id="dash-team-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ─── MEMBERS ─── -->
+      <div class="page" id="page-members">
+        <div class="members-grid" id="members-grid">
+          <div class="empty-state"><i class="fas fa-users"></i><p>No members yet</p></div>
+        </div>
+      </div>
+
+      <!-- ─── TASKS ─── -->
+      <div class="page" id="page-tasks">
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>Task</th><th>Assigned To</th><th>Status</th><th>Priority</th><th>Due Date</th><th>Actions</th>
+            </tr></thead>
+            <tbody id="tasks-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ─── ROADMAP ─── -->
+      <div class="page" id="page-roadmap">
+        <div id="roadmap-list"></div>
+      </div>
+
+      <!-- ─── HACKATHON ─── -->
+      <div class="page" id="page-hackathon">
+        <div id="hackathon-list"></div>
+      </div>
+
+      <!-- ─── REPORTS ─── -->
+      <div class="page" id="page-reports">
+        <!-- Submit report (all members) -->
+        <div class="card mb-4" id="report-submit-card">
+          <h3 class="font-head fw-600 mb-3">Submit Weekly Report</h3>
+          <div class="form-group">
+            <label>Accomplishments</label>
+            <textarea id="rep-done" placeholder="What did you complete this week?"></textarea>
+          </div>
+          <div class="form-group mt-3">
+            <label>Challenges</label>
+            <textarea id="rep-challenges" placeholder="Any blockers or challenges?"></textarea>
+          </div>
+          <div class="form-group mt-3">
+            <label>Next Week Plans</label>
+            <textarea id="rep-next" placeholder="What are you planning for next week?"></textarea>
+          </div>
+          <button class="btn btn-primary mt-3" onclick="submitReport()"><i class="fas fa-paper-plane"></i> Submit Report</button>
+        </div>
+        <!-- Reports list (senior/captain view) -->
+        <div id="all-reports-section" class="hidden">
+          <h3 class="font-head fw-600 mb-3">All Team Reports</h3>
+          <div id="all-reports-list"></div>
+        </div>
+        <!-- My reports -->
+        <div id="my-reports-section">
+          <h3 class="font-head fw-600 mb-3">My Reports</h3>
+          <div id="my-reports-list"></div>
+        </div>
+      </div>
+
+      <!-- ─── PROFILE ─── -->
+      <div class="page" id="page-profile">
+        <div class="profile-hero">
+          <div class="profile-avatar" id="profile-avatar"></div>
+          <div class="profile-info">
+            <h2 id="profile-name">-</h2>
+            <p id="profile-email">-</p>
+            <div class="mt-2" id="profile-badge"></div>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;">
+          <!-- Skills -->
+          <div class="card">
+            <h3 class="font-head fw-600 mb-3"><i class="fas fa-bolt" style="color:var(--accent4)"></i> Skills</h3>
+            <div class="chip-row" id="skills-chips"></div>
+            <div class="flex gap-2 mt-3">
+              <input type="text" id="skill-input" placeholder="Add a skill..." style="flex:1"/>
+              <button class="btn btn-primary btn-sm" onclick="addSkill()">Add</button>
+            </div>
+          </div>
+          <!-- Courses -->
+          <div class="card">
+            <h3 class="font-head fw-600 mb-3"><i class="fas fa-graduation-cap" style="color:var(--accent2)"></i> Courses</h3>
+            <div id="courses-list" class="mb-2"></div>
+            <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:.6rem;">
+              <input type="text" id="course-name" placeholder="Course name"/>
+              <select id="course-status">
+                <option value="ongoing">Ongoing</option>
+                <option value="completed">Completed</option>
+              </select>
+            </div>
+            <button class="btn btn-teal btn-sm mt-2 w-full" onclick="addCourse()"><i class="fas fa-plus"></i> Add Course</button>
+          </div>
+        </div>
+        <!-- My Assigned Tasks -->
+        <div class="card mt-3">
+          <h3 class="font-head fw-600 mb-3"><i class="fas fa-tasks" style="color:var(--accent)"></i> My Assigned Tasks</h3>
+          <div id="profile-tasks"></div>
+        </div>
+
+        <!-- Change Password -->
+        <div class="card mt-3">
+          <h3 class="font-head fw-600 mb-3"><i class="fas fa-lock" style="color:var(--accent3)"></i> Change Password</h3>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:.8rem;align-items:end;" id="change-pass-grid">
+            <div class="form-group">
+              <label>Current Password</label>
+              <input type="password" id="cp-current" placeholder="Current password"/>
+            </div>
+            <div class="form-group">
+              <label>New Password</label>
+              <input type="password" id="cp-new" placeholder="Min 6 characters"/>
+            </div>
+            <div class="form-group">
+              <label>Confirm New Password</label>
+              <input type="password" id="cp-confirm" placeholder="Repeat new password"/>
+            </div>
+          </div>
+          <button class="btn btn-primary mt-3" onclick="changePassword()">
+            <i class="fas fa-key"></i> Update Password
+          </button>
+          <div id="cp-msg" style="margin-top:.7rem;font-size:13px;display:none;"></div>
+        </div>
+      </div>
+
+    </div><!-- end page-content -->
+  </div><!-- end #main -->
+</div><!-- end #app -->
+
+<!-- ░░░░░░░░░░░░░░ MODALS ░░░░░░░░░░░░░░ -->
+
+<!-- Add Member Modal -->
+<div class="modal-overlay" id="modal-add-member">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Add Team Member</span>
+      <button class="modal-close" onclick="closeModal('modal-add-member')"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="form-grid">
+      <div class="form-group span-2">
+        <label>Full Name</label>
+        <input type="text" id="nm-name" placeholder="Jane Doe"/>
+      </div>
+      <div class="form-group span-2">
+        <label>Email</label>
+        <input type="email" id="nm-email" placeholder="jane@team.com"/>
+      </div>
+      <div class="form-group span-2">
+        <label>Role</label>
+        <select id="nm-role">
+          <option value="member">Member</option>
+          <option value="vice">Vice Captain</option>
+          <option value="strategist">Strategist</option>
+          <option value="manager">Team Manager</option>
+        </select>
+      </div>
+    </div>
+    <div style="background:rgba(0,229,192,.08);border:1px solid rgba(0,229,192,.2);border-radius:8px;padding:.7rem 1rem;margin-top:1rem;font-size:13px;color:#00e5c0;">
+      <i class="fas fa-key"></i> Default password: <strong>bitsathy</strong> — member can change it from their Profile page.
+    </div>
+    <button class="btn btn-primary w-full mt-4" onclick="addMember()">
+      <i class="fas fa-user-plus"></i> Add Member
+    </button>
+  </div>
+</div>
+
+<!-- Add Task Modal -->
+<div class="modal-overlay" id="modal-add-task">
+  <div class="modal" style="max-width:540px">
+    <div class="modal-header">
+      <span class="modal-title">New Task</span>
+      <button class="modal-close" onclick="closeModal('modal-add-task')"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="form-group mb-3">
+      <label>Task Title</label>
+      <input type="text" id="tk-title" placeholder="Describe the task..."/>
+    </div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Assign To</label>
+        <select id="tk-assign"></select>
+      </div>
+      <div class="form-group">
+        <label>Priority</label>
+        <select id="tk-priority">
+          <option>Low</option><option>Medium</option><option>High</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Status</label>
+        <select id="tk-status">
+          <option>Pending</option><option>In Progress</option><option>Completed</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Due Date</label>
+        <input type="date" id="tk-due"/>
+      </div>
+      <div class="form-group span-2">
+        <label>Description</label>
+        <textarea id="tk-desc" rows="2" placeholder="Optional details..."></textarea>
+      </div>
+    </div>
+    <button class="btn btn-primary w-full mt-3" onclick="saveTask()">
+      <i class="fas fa-plus"></i> Create Task
+    </button>
+  </div>
+</div>
+
+<!-- Add Roadmap Modal -->
+<div class="modal-overlay" id="modal-add-roadmap">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Assign Weekly Roadmap</span>
+      <button class="modal-close" onclick="closeModal('modal-add-roadmap')"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="form-group mb-3">
+      <label>Week Label (e.g. Week 1 – Sprint)</label>
+      <input type="text" id="rm-week" placeholder="Week 1 – Design Sprint"/>
+    </div>
+    <div class="form-group mb-3">
+      <label>Assign To</label>
+      <select id="rm-assign"></select>
+    </div>
+    <div class="form-group mb-3">
+      <label>Goals / Tasks (one per line)</label>
+      <textarea id="rm-tasks" rows="4" placeholder="Research competitor apps&#10;Create wireframes&#10;Present to team"></textarea>
+    </div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Start Date</label>
+        <input type="date" id="rm-start"/>
+      </div>
+      <div class="form-group">
+        <label>End Date</label>
+        <input type="date" id="rm-end"/>
+      </div>
+    </div>
+    <button class="btn btn-primary w-full mt-3" onclick="saveRoadmap()">
+      <i class="fas fa-map"></i> Publish Roadmap
+    </button>
+  </div>
+</div>
+
+<!-- Add Hackathon Modal -->
+<div class="modal-overlay" id="modal-add-hackathon">
+  <div class="modal" style="max-width:540px">
+    <div class="modal-header">
+      <span class="modal-title">Post Hackathon Details</span>
+      <button class="modal-close" onclick="closeModal('modal-add-hackathon')"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="form-group mb-3">
+      <label>Hackathon Name</label>
+      <input type="text" id="hk-name" placeholder="HackFest 2025"/>
+    </div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Date</label>
+        <input type="date" id="hk-date"/>
+      </div>
+      <div class="form-group">
+        <label>Deadline to Register</label>
+        <input type="date" id="hk-deadline"/>
+      </div>
+    </div>
+    <div class="form-group my-3">
+      <label>Description</label>
+      <textarea id="hk-desc" placeholder="Details, theme, prizes..."></textarea>
+    </div>
+    <div class="form-group mb-3">
+      <label>Registration Link</label>
+      <input type="url" id="hk-link" placeholder="https://..."/>
+    </div>
+    <div class="form-group mb-3">
+      <label>Prize Pool</label>
+      <input type="text" id="hk-prize" placeholder="₹50,000 + internship"/>
+    </div>
+    <button class="btn btn-primary w-full mt-2" onclick="saveHackathon()">
+      <i class="fas fa-code-branch"></i> Publish
+    </button>
+  </div>
+</div>
+
+<!-- Toast Container -->
+<div id="toast-container"></div>
+
+<!-- ░░░░░░░░░░░░░░ JAVASCRIPT ░░░░░░░░░░░░░░ -->
+<script>
+// ── Globals ──────────────────────────────────────────────────────────────────
+let currentUser   = null; // { uid, email, name, role, ... }
+let allMembers    = [];
+let allTasks      = [];
+let allRoadmaps   = [];
+let allHackathons = [];
+let allReports    = [];
+
+// ── Show login page immediately on load (don't wait for Firebase) ────────────
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('login-page').style.display = 'flex';
+  document.getElementById('app').classList.remove('active');
+});
+
+// ── Wait for Firebase module to init ─────────────────────────────────────────
+function waitFB(cb){ const t=setInterval(()=>{if(window._fb){clearInterval(t);cb();}},80); }
+
+waitFB(()=>{
+  // If Firebase failed to load, show the error banner
+  if(window._fbError){
+    const banner = document.getElementById('firebase-error-banner');
+    if(banner){
+      banner.style.display = 'block';
+      document.getElementById('firebase-error-msg').textContent = window._fbError;
+    }
+    return;
+  }
+
+  const {auth, onAuthStateChanged, DEMO_MODE} = window._fb;
+
+  if(DEMO_MODE){
+    const banner = document.getElementById('setup-banner');
+    if(banner) banner.style.display = 'block';
+    seedDemoData();
+    return; // stay on login page
+  }
+
+  // Firebase is live — listen for auth state
+  onAuthStateChanged(auth, async user=>{
+    if(user){
+      try{
+        let profile = await loadProfile(user.uid);
+        if(!profile){
+          const {db, collection, getDocs, setDoc, doc} = window._fb;
+          const snap = await getDocs(collection(db,'members'));
+          if(snap.empty){
+            // Very first login ever — auto-create as Captain
+            const captainData = {
+              name: user.displayName || user.email.split('@')[0],
+              email: user.email,
+              role: 'captain',
+              joinedAt: new Date().toISOString()
+            };
+            await setDoc(doc(db,'members',user.uid), captainData);
+            profile = captainData;
+            window._justRegisteredCaptain = true;
+          } else {
+            // Has auth account but no member doc — not authorised
+            await window._fb.signOut(auth);
+            showErrMsg('You are not registered in this portal. Ask the Captain to add you first.');
+            return;
+          }
+        }
+        currentUser = {uid:user.uid, email:user.email, ...profile};
+        bootApp();
+      } catch(err){
+        console.error('Profile load error:', err);
+        showErrMsg('Error loading profile: ' + err.message);
+      }
+    } else {
+      // Signed out — show login
+      document.getElementById('login-page').style.display = 'flex';
+      document.getElementById('app').classList.remove('active');
+    }
+  });
+});
+
+// ── Demo Seed ─────────────────────────────────────────────────────────────────
+function seedDemoData(){
+  const ds = window._fb.demoStore;
+  if(ds.members.length) return;
+  ds.members = [
+    {uid:'u1',name:'Alex Carter',email:'captain@team.com',password:'captain123',role:'captain'},
+    {uid:'u2',name:'Maria Singh',email:'manager@team.com',password:'manager123',role:'manager'},
+    {uid:'u3',name:'Jake Lee',email:'vice@team.com',password:'vice123',role:'vice'},
+    {uid:'u4',name:'Priya Nair',email:'strategist@team.com',password:'strat123',role:'strategist'},
+    {uid:'u5',name:'Sam Wilson',email:'senior@team.com',password:'senior123',role:'member',isSenior:true},
+    {uid:'u6',name:'Riya Shah',email:'member@team.com',password:'member123',role:'member'},
+  ];
+  ds.tasks = [
+    {id:'t1',title:'Design landing page',assignedTo:'u6',assignedName:'Riya Shah',status:'In Progress',priority:'High',due:'2025-06-20',desc:''},
+    {id:'t2',title:'Set up CI/CD pipeline',assignedTo:'u3',assignedName:'Jake Lee',status:'Pending',priority:'Medium',due:'2025-06-25',desc:''},
+    {id:'t3',title:'Write API docs',assignedTo:'u5',assignedName:'Sam Wilson',status:'Completed',priority:'Low',due:'2025-06-15',desc:''},
+  ];
+  ds.roadmaps = [
+    {id:'r1',week:'Week 1 – Kick-off',assignTo:'all',tasks:['Team onboarding','Set up repo','Plan architecture'],start:'2025-06-09',end:'2025-06-13'},
+  ];
+  ds.hackathons = [
+    {id:'h1',name:'InnoHack 2025',date:'2025-07-10',deadline:'2025-06-30',desc:'Build something amazing in 24 hours.',link:'https://example.com',prize:'₹1,00,000'},
+  ];
+}
+
+// ── Login / Logout ─────────────────────────────────────────────────────────────
+async function doLogin(){
+  const email = document.getElementById('login-email').value.trim();
+  const pass  = document.getElementById('login-password').value;
+  const err   = document.getElementById('login-err');
+  err.classList.add('hidden');
+
+  if(!email||!pass){ showErrMsg('Please enter email and password.'); return; }
+
+  const {DEMO_MODE,demoStore,auth,signInWithEmailAndPassword} = window._fb;
+
+  if(DEMO_MODE){
+    const m = demoStore.members.find(x=>x.email===email && x.password===pass);
+    if(!m){ showErrMsg('Invalid credentials or not a registered member.'); return; }
+    currentUser = {...m};
+    bootApp();
+    return;
+  }
+
+  try{
+    await signInWithEmailAndPassword(auth,email,pass);
+    // onAuthStateChanged handles the rest
+  } catch(e){
+    showErrMsg(friendlyError(e.code));
+  }
+}
+
+function showErrMsg(msg){
+  const el = document.getElementById('login-err');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+}
+
+async function doLogout(){
+  const {auth,signOut,DEMO_MODE} = window._fb;
+  if(!DEMO_MODE) await signOut(auth);
+  currentUser = null;
+  showLogin();
+}
+
+function showLogin(){
+  document.getElementById('login-page').style.display='flex';
+  document.getElementById('app').classList.remove('active');
+}
+
+// ── Boot App ──────────────────────────────────────────────────────────────────
+async function bootApp(){
+  document.getElementById('login-page').style.display='none';
+  document.getElementById('app').classList.add('active');
+  renderSidebar();
+  await loadAllData();
+  renderDashboard();
+  navigate('dashboard');
+  if(window._justRegisteredCaptain){
+    showToast('Welcome Captain! You have been automatically registered as the team Captain.','success');
+    window._justRegisteredCaptain = false;
+  }
+}
+
+function renderSidebar(){
+  const av = document.getElementById('sb-avatar');
+  const nm = document.getElementById('sb-name');
+  const rl = document.getElementById('sb-role');
+  av.textContent = initials(currentUser.name);
+  av.style.background = roleGradient(currentUser.role);
+  av.style.color = '#0a0c14';
+  nm.textContent = currentUser.name;
+  rl.textContent = roleLabel(currentUser.role);
+}
+
+// ── Profile load/save ─────────────────────────────────────────────────────────
+async function loadProfile(uid){
+  const {db,doc,getDoc,DEMO_MODE,demoStore} = window._fb;
+  if(DEMO_MODE) return demoStore.members.find(m=>m.uid===uid)||null;
+  const snap = await getDoc(doc(db,'members',uid));
+  return snap.exists() ? snap.data() : null;
+}
+
+// ── Load all data ─────────────────────────────────────────────────────────────
+async function loadAllData(){
+  await Promise.all([loadMembers(),loadTasks(),loadRoadmaps(),loadHackathons(),loadReports()]);
+}
+
+async function loadMembers(){
+  const {db,collection,getDocs,DEMO_MODE,demoStore} = window._fb;
+  if(DEMO_MODE){ allMembers=[...demoStore.members]; return; }
+  const snap = await getDocs(collection(db,'members'));
+  allMembers = snap.docs.map(d=>({uid:d.id,...d.data()}));
+}
+
+async function loadTasks(){
+  const {db,collection,getDocs,DEMO_MODE,demoStore} = window._fb;
+  if(DEMO_MODE){ allTasks=[...demoStore.tasks]; return; }
+  const snap = await getDocs(collection(db,'tasks'));
+  allTasks = snap.docs.map(d=>({id:d.id,...d.data()}));
+}
+
+async function loadRoadmaps(){
+  const {db,collection,getDocs,DEMO_MODE,demoStore} = window._fb;
+  if(DEMO_MODE){ allRoadmaps=[...demoStore.roadmaps]; return; }
+  const snap = await getDocs(collection(db,'roadmaps'));
+  allRoadmaps = snap.docs.map(d=>({id:d.id,...d.data()}));
+}
+
+async function loadHackathons(){
+  const {db,collection,getDocs,DEMO_MODE,demoStore} = window._fb;
+  if(DEMO_MODE){ allHackathons=[...demoStore.hackathons]; return; }
+  const snap = await getDocs(collection(db,'hackathons'));
+  allHackathons = snap.docs.map(d=>({id:d.id,...d.data()}));
+}
+
+async function loadReports(){
+  const {db,collection,getDocs,DEMO_MODE,demoStore} = window._fb;
+  if(DEMO_MODE){ allReports=[...demoStore.reports]; return; }
+  const snap = await getDocs(collection(db,'reports'));
+  allReports = snap.docs.map(d=>({id:d.id,...d.data()}));
+}
+
+// ── Navigation ────────────────────────────────────────────────────────────────
+function navigate(page){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+page).classList.add('active');
+  document.querySelector(`.nav-item[data-page="${page}"]`)?.classList.add('active');
+  document.getElementById('topbar-title').textContent = pageTitles[page]||'';
+  renderTopbarActions(page);
+  renderPage(page);
+  // close mobile sidebar
+  document.getElementById('sidebar').classList.remove('open');
+}
+
+const pageTitles={
+  dashboard:'Dashboard',members:'Team Members',tasks:'Task Management',
+  roadmap:'Weekly Roadmap',hackathon:'Hackathons',reports:'Weekly Reports',profile:'My Profile'
+};
+
+function renderTopbarActions(page){
+  const el = document.getElementById('topbar-actions');
+  el.innerHTML='';
+  const r = currentUser?.role;
+  if(page==='members' && r==='captain'){
+    el.innerHTML=`<button class="btn btn-primary btn-sm" onclick="openModal('modal-add-member')"><i class="fas fa-user-plus"></i> Add Member</button>`;
+  }
+  if(page==='tasks'){
+    el.innerHTML=`<button class="btn btn-primary btn-sm" onclick="openAddTask()"><i class="fas fa-plus"></i> New Task</button>`;
+  }
+  if(page==='roadmap' && r==='strategist'){
+    el.innerHTML=`<button class="btn btn-primary btn-sm" onclick="openAddRoadmap()"><i class="fas fa-plus"></i> New Roadmap</button>`;
+  }
+  if(page==='hackathon' && r==='manager'){
+    el.innerHTML=`<button class="btn btn-primary btn-sm" onclick="openModal('modal-add-hackathon')"><i class="fas fa-plus"></i> Post Hackathon</button>`;
+  }
+}
+
+// ── Render Pages ──────────────────────────────────────────────────────────────
+function renderPage(page){
+  switch(page){
+    case 'dashboard':  renderDashboard(); break;
+    case 'members':    renderMembers();   break;
+    case 'tasks':      renderTasks();     break;
+    case 'roadmap':    renderRoadmap();   break;
+    case 'hackathon':  renderHackathon(); break;
+    case 'reports':    renderReports();   break;
+    case 'profile':    renderProfile();   break;
+  }
+}
+
+// ── DASHBOARD ─────────────────────────────────────────────────────────────────
+function renderDashboard(){
+  document.getElementById('stat-members').textContent  = allMembers.length;
+  document.getElementById('stat-tasks').textContent    = allTasks.length;
+  document.getElementById('stat-completed').textContent= allTasks.filter(t=>t.status==='Completed').length;
+  document.getElementById('stat-pending').textContent  = allTasks.filter(t=>t.status==='Pending').length;
+
+  // Recent tasks
+  const rt = document.getElementById('dash-recent-tasks');
+  const recent = [...allTasks].slice(-5).reverse();
+  if(!recent.length){ rt.innerHTML=emptyState('inbox','No tasks yet'); return; }
+  rt.innerHTML = recent.map(t=>`
+    <div class="task-row">
+      <div class="task-dot" style="background:${statusColor(t.status)}"></div>
+      <span style="flex:1;font-size:14px">${t.title}</span>
+      <span class="badge badge-${t.status.toLowerCase().replace(' ','-')}">${t.status}</span>
+    </div>`).join('');
+
+  // Team quick list
+  const tl = document.getElementById('dash-team-list');
+  tl.innerHTML = allMembers.slice(0,6).map(m=>`
+    <div style="display:flex;align-items:center;gap:.75rem;padding:.5rem 0;border-bottom:1px solid var(--border);">
+      <div style="width:34px;height:34px;border-radius:50%;background:${roleGradient(m.role)};
+        display:flex;align-items:center;justify-content:center;font-family:var(--font-head);font-weight:800;font-size:12px;color:#0a0c14;flex-shrink:0;">
+        ${initials(m.name)}
+      </div>
+      <div style="flex:1;overflow:hidden;">
+        <div style="font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${m.name}</div>
+        <div style="font-size:11px;color:var(--text2)">${roleLabel(m.role)}</div>
+      </div>
+    </div>`).join('');
+}
+
+// ── MEMBERS ───────────────────────────────────────────────────────────────────
+function renderMembers(){
+  const el = document.getElementById('members-grid');
+  if(!allMembers.length){ el.innerHTML=emptyState('users','No members yet'); return; }
+  el.innerHTML = allMembers.map(m=>`
+    <div class="member-card">
+      <div class="member-card-top">
+        <div class="member-avatar" style="background:${roleGradient(m.role)};color:#0a0c14;">${initials(m.name)}</div>
+        <div class="member-info">
+          <div class="member-name">${m.name}</div>
+          <div class="member-email">${m.email}</div>
+        </div>
+      </div>
+      <span class="badge badge-${m.role}">${roleLabel(m.role)}</span>
+      ${m.isSenior?'<span class="badge badge-manager ml-1" style="margin-left:.3rem">Senior</span>':''}
+      ${currentUser?.role==='captain'?`
+      <div class="member-card-actions">
+        <button class="btn btn-danger btn-sm" onclick="removeMember('${m.uid}','${escHtml(m.name)}')">
+          <i class="fas fa-user-minus"></i> Remove
+        </button>
+      </div>`:''}`).join('');
+}
+
+// ── TASKS ─────────────────────────────────────────────────────────────────────
+function renderTasks(){
+  const el = document.getElementById('tasks-tbody');
+  const visible = currentUser?.role==='captain'||currentUser?.role==='manager'||currentUser?.isSenior
+    ? allTasks
+    : allTasks.filter(t=>t.assignedTo===currentUser.uid);
+  if(!visible.length){ el.innerHTML=`<tr><td colspan="6">${emptyState('tasks','No tasks')}</td></tr>`; return; }
+  el.innerHTML = visible.map(t=>`
+    <tr>
+      <td>
+        <div style="font-weight:600">${t.title}</div>
+        ${t.desc?`<div class="text-xs text-muted mt-1">${t.desc}</div>`:''}
+      </td>
+      <td>
+        <div style="display:flex;align-items:center;gap:.5rem">
+          <div style="width:26px;height:26px;border-radius:50%;background:${roleGradient(memberRole(t.assignedTo))};
+            display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#0a0c14">
+            ${initials(t.assignedName||'?')}
+          </div>
+          ${t.assignedName||'Unassigned'}
+        </div>
+      </td>
+      <td><span class="badge badge-${t.status.toLowerCase().replace(' ','-')}">${t.status}</span></td>
+      <td><span style="color:${prioColor(t.priority)};font-weight:600;font-size:13px">${t.priority}</span></td>
+      <td class="text-muted text-sm">${t.due||'-'}</td>
+      <td>
+        <div style="display:flex;gap:.4rem;align-items:center">
+          <select class="text-xs" style="padding:.25rem .5rem;font-size:12px;width:120px" 
+            onchange="updateTaskStatus('${t.id}',this.value)">
+            <option ${t.status==='Pending'?'selected':''}>Pending</option>
+            <option ${t.status==='In Progress'?'selected':''}>In Progress</option>
+            <option ${t.status==='Completed'?'selected':''}>Completed</option>
+          </select>
+          ${canDeleteTask()?`<button class="btn btn-danger btn-icon btn-sm" onclick="deleteTask('${t.id}')"><i class="fas fa-trash"></i></button>`:''}
+        </div>
+      </td>
+    </tr>`).join('');
+}
+
+function canDeleteTask(){
+  return ['captain','manager'].includes(currentUser?.role)||currentUser?.isSenior;
+}
+
+// ── ROADMAP ───────────────────────────────────────────────────────────────────
+function renderRoadmap(){
+  const el = document.getElementById('roadmap-list');
+  if(!allRoadmaps.length){ el.innerHTML=emptyState('map','No roadmaps yet. Strategist can add roadmaps.'); return; }
+  el.innerHTML = allRoadmaps.map(r=>`
+    <div class="week-block">
+      <div class="week-header">
+        <h3><i class="fas fa-calendar-week" style="color:var(--accent);margin-right:.5rem"></i>${r.week}</h3>
+        <div style="display:flex;align-items:center;gap:.8rem">
+          <span class="text-xs text-muted">${r.start||''} → ${r.end||''}</span>
+          <span class="badge badge-${r.assignTo==='all'?'manager':'member'}">${r.assignTo==='all'?'Everyone':memberName(r.assignTo)}</span>
+          ${currentUser?.role==='strategist'?`<button class="btn btn-danger btn-icon btn-sm" onclick="deleteRoadmap('${r.id}')"><i class="fas fa-trash"></i></button>`:''}
+        </div>
+      </div>
+      <div class="week-tasks">
+        ${(r.tasks||[]).map(t=>`
+          <div class="task-row">
+            <div class="task-dot" style="background:var(--accent)"></div>
+            <span>${t}</span>
+          </div>`).join('')}
+      </div>
+    </div>`).join('');
+}
+
+// ── HACKATHON ─────────────────────────────────────────────────────────────────
+function renderHackathon(){
+  const el = document.getElementById('hackathon-list');
+  if(!allHackathons.length){ el.innerHTML=emptyState('code-branch','No hackathons posted yet.'); return; }
+  el.innerHTML = allHackathons.map(h=>`
+    <div class="card mb-3">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:.5rem">
+        <div>
+          <h3 class="font-head" style="font-size:1.1rem;font-weight:700">${h.name}</h3>
+          <p class="text-sm text-muted mt-1">${h.desc||''}</p>
+        </div>
+        ${currentUser?.role==='manager'?`<button class="btn btn-danger btn-sm" onclick="deleteHackathon('${h.id}')"><i class="fas fa-trash"></i></button>`:''}
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1rem">
+        ${h.date?`<span class="chip"><i class="fas fa-calendar" style="color:var(--accent)"></i> ${h.date}</span>`:''}
+        ${h.deadline?`<span class="chip"><i class="fas fa-clock" style="color:var(--accent3)"></i> Reg by ${h.deadline}</span>`:''}
+        ${h.prize?`<span class="chip"><i class="fas fa-trophy" style="color:var(--accent4)"></i> ${h.prize}</span>`:''}
+      </div>
+      ${h.link?`<a href="${h.link}" target="_blank" class="btn btn-teal btn-sm mt-3">
+        <i class="fas fa-external-link-alt"></i> Register Now</a>`:''}
+    </div>`).join('');
+}
+
+// ── REPORTS ───────────────────────────────────────────────────────────────────
+function renderReports(){
+  const canSeeAll = currentUser?.role==='captain'||currentUser?.isSenior;
+  const allSec    = document.getElementById('all-reports-section');
+  const mySec     = document.getElementById('my-reports-section');
+
+  if(canSeeAll){
+    allSec.classList.remove('hidden');
+    const el = document.getElementById('all-reports-list');
+    const rep = [...allReports].reverse();
+    el.innerHTML = rep.length ? rep.map(r=>reportCard(r,true)).join('') : emptyState('file-alt','No reports submitted yet.');
+  }
+
+  const myRep = allReports.filter(r=>r.uid===currentUser.uid).reverse();
+  mySec.innerHTML = `<h3 class="font-head fw-600 mb-3">My Reports</h3>`+(myRep.length ? myRep.map(r=>reportCard(r,false)).join('') : emptyState('file-alt','You haven't submitted any reports yet.'));
+}
+
+function reportCard(r,showName){
+  return `<div class="report-card">
+    <div class="report-header">
+      <div>
+        ${showName?`<div class="report-from">${r.name||r.email}</div><div class="text-xs text-muted">${r.email}</div>`:`<div class="report-from">Weekly Report</div>`}
+      </div>
+      <div style="text-align:right">
+        <div class="text-xs text-muted report-date">${r.date||''}</div>
+        ${r.role?`<span class="badge badge-${r.role} mt-1">${roleLabel(r.role)}</span>`:''}
+      </div>
+    </div>
+    <div style="margin-top:.5rem">
+      <p class="text-sm fw-600" style="color:var(--accent2)">✅ Accomplishments</p>
+      <p class="text-sm mt-1">${r.done||'-'}</p>
+      <p class="text-sm fw-600 mt-2" style="color:var(--accent3)">⚠️ Challenges</p>
+      <p class="text-sm mt-1">${r.challenges||'-'}</p>
+      <p class="text-sm fw-600 mt-2" style="color:var(--accent4)">🗓️ Next Week</p>
+      <p class="text-sm mt-1">${r.next||'-'}</p>
+    </div>
+  </div>`;
+}
+
+// ── PROFILE ───────────────────────────────────────────────────────────────────
+function renderProfile(){
+  document.getElementById('profile-avatar').textContent = initials(currentUser.name);
+  document.getElementById('profile-avatar').style.background = roleGradient(currentUser.role);
+  document.getElementById('profile-avatar').style.color = '#0a0c14';
+  document.getElementById('profile-name').textContent = currentUser.name;
+  document.getElementById('profile-email').textContent = currentUser.email;
+  document.getElementById('profile-badge').innerHTML = `<span class="badge badge-${currentUser.role}">${roleLabel(currentUser.role)}</span>`;
+
+  // Skills
+  const sc = document.getElementById('skills-chips');
+  const skills = currentUser.skills||[];
+  sc.innerHTML = skills.map((s,i)=>`<span class="chip">${s}<span class="remove" onclick="removeSkill(${i})"><i class="fas fa-times"></i></span></span>`).join('');
+
+  // Courses
+  const cc = document.getElementById('courses-list');
+  const courses = currentUser.courses||[];
+  cc.innerHTML = courses.length ? courses.map((c,i)=>`
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:.4rem 0;border-bottom:1px solid var(--border)">
+      <span style="font-size:14px">${c.name}</span>
+      <div style="display:flex;align-items:center;gap:.4rem">
+        <span class="badge ${c.status==='completed'?'badge-completed':'badge-progress'}">${c.status}</span>
+        <button class="btn btn-danger btn-icon btn-sm" onclick="removeCourse(${i})"><i class="fas fa-times"></i></button>
+      </div>
+    </div>`).join('') : `<p class="text-sm text-muted">No courses added yet.</p>`;
+
+  // My tasks
+  const pt = document.getElementById('profile-tasks');
+  const myT = allTasks.filter(t=>t.assignedTo===currentUser.uid);
+  pt.innerHTML = myT.length ? `
+    <div class="table-wrap"><table>
+      <thead><tr><th>Task</th><th>Status</th><th>Priority</th><th>Due</th></tr></thead>
+      <tbody>${myT.map(t=>`
+        <tr><td>${t.title}</td>
+        <td><span class="badge badge-${t.status.toLowerCase().replace(' ','-')}">${t.status}</span></td>
+        <td style="color:${prioColor(t.priority)};font-weight:600">${t.priority}</td>
+        <td class="text-sm text-muted">${t.due||'-'}</td></tr>`).join('')}
+      </tbody></table></div>` : emptyState('tasks','No tasks assigned yet.');
+}
+
+// ── Member CRUD ───────────────────────────────────────────────────────────────
+async function addMember(){
+  const name  = document.getElementById('nm-name').value.trim();
+  const email = document.getElementById('nm-email').value.trim();
+  const role  = document.getElementById('nm-role').value;
+  const DEFAULT_PASSWORD = 'bitsathy';
+  if(!name||!email){ showToast('Please fill name and email.','error'); return; }
+
+  const {DEMO_MODE,demoStore,auth,db,createUserWithEmailAndPassword,setDoc,doc} = window._fb;
+  if(DEMO_MODE){
+    const uid = 'u'+Date.now();
+    const member = {uid,name,email,password:DEFAULT_PASSWORD,role};
+    demoStore.members.push(member);
+    allMembers.push(member);
+    closeModal('modal-add-member');
+    // clear fields
+    document.getElementById('nm-name').value='';
+    document.getElementById('nm-email').value='';
+    renderMembers(); renderDashboard();
+    showToast(`${name} added! Default password: bitsathy`,'success');
+    return;
+  }
+  try{
+    const cred = await createUserWithEmailAndPassword(auth,email,DEFAULT_PASSWORD);
+    await setDoc(doc(db,'members',cred.user.uid),{name,email,role,joinedAt:new Date().toISOString()});
+    await loadMembers();
+    closeModal('modal-add-member');
+    document.getElementById('nm-name').value='';
+    document.getElementById('nm-email').value='';
+    renderMembers(); renderDashboard();
+    showToast(`${name} added! They can log in with password: bitsathy`,'success');
+  } catch(e){ showToast(friendlyError(e.code),'error'); }
+}
+
+async function removeMember(uid,name){
+  if(!confirm(`Remove ${name} from the team?`)) return;
+  const {DEMO_MODE,demoStore,db,doc,deleteDoc} = window._fb;
+  if(DEMO_MODE){
+    demoStore.members = demoStore.members.filter(m=>m.uid!==uid);
+    allMembers = allMembers.filter(m=>m.uid!==uid);
+    renderMembers(); renderDashboard();
+    showToast(`${name} removed.`,'info');
+    return;
+  }
+  await deleteDoc(doc(db,'members',uid));
+  await loadMembers(); renderMembers(); renderDashboard();
+  showToast(`${name} removed.`,'info');
+}
+
+// ── Task CRUD ─────────────────────────────────────────────────────────────────
+function openAddTask(){
+  const sel = document.getElementById('tk-assign');
+  sel.innerHTML = allMembers.map(m=>`<option value="${m.uid}">${m.name}</option>`).join('');
+  openModal('modal-add-task');
+}
+
+async function saveTask(){
+  const title  = document.getElementById('tk-title').value.trim();
+  const uid    = document.getElementById('tk-assign').value;
+  const status = document.getElementById('tk-status').value;
+  const prio   = document.getElementById('tk-priority').value;
+  const due    = document.getElementById('tk-due').value;
+  const desc   = document.getElementById('tk-desc').value.trim();
+  if(!title){ showToast('Task title required.','error'); return; }
+  const mem = allMembers.find(m=>m.uid===uid);
+  const task = {title,assignedTo:uid,assignedName:mem?.name||'',status,priority:prio,due,desc,createdBy:currentUser.uid};
+
+  const {DEMO_MODE,demoStore,db,collection,addDoc} = window._fb;
+  if(DEMO_MODE){
+    const t = {id:'t'+Date.now(),...task};
+    demoStore.tasks.push(t); allTasks.push(t);
+    closeModal('modal-add-task'); renderTasks(); renderDashboard();
+    showToast('Task created!','success'); return;
+  }
+  const ref = await addDoc(collection(db,'tasks'),task);
+  allTasks.push({id:ref.id,...task});
+  closeModal('modal-add-task'); renderTasks(); renderDashboard();
+  showToast('Task created!','success');
+}
+
+async function updateTaskStatus(id,status){
+  const {DEMO_MODE,demoStore,db,doc,updateDoc} = window._fb;
+  if(DEMO_MODE){
+    const t=demoStore.tasks.find(x=>x.id===id); if(t) t.status=status;
+    const at=allTasks.find(x=>x.id===id); if(at) at.status=status;
+    renderDashboard(); showToast('Status updated.','success'); return;
+  }
+  await updateDoc(doc(db,'tasks',id),{status});
+  const t=allTasks.find(x=>x.id===id); if(t) t.status=status;
+  renderDashboard(); showToast('Status updated.','success');
+}
+
+async function deleteTask(id){
+  if(!confirm('Delete this task?')) return;
+  const {DEMO_MODE,demoStore,db,doc,deleteDoc} = window._fb;
+  if(DEMO_MODE){
+    demoStore.tasks=demoStore.tasks.filter(t=>t.id!==id);
+    allTasks=allTasks.filter(t=>t.id!==id);
+    renderTasks(); renderDashboard(); showToast('Task deleted.','info'); return;
+  }
+  await deleteDoc(doc(db,'tasks',id));
+  allTasks=allTasks.filter(t=>t.id!==id);
+  renderTasks(); renderDashboard(); showToast('Task deleted.','info');
+}
+
+// ── Roadmap CRUD ──────────────────────────────────────────────────────────────
+function openAddRoadmap(){
+  if(currentUser?.role!=='strategist'){ showToast('Only the Strategist can add roadmaps.','error'); return; }
+  const sel = document.getElementById('rm-assign');
+  sel.innerHTML = `<option value="all">Everyone</option>`
+    + allMembers.map(m=>`<option value="${m.uid}">${m.name}</option>`).join('');
+  openModal('modal-add-roadmap');
+}
+
+async function saveRoadmap(){
+  const week   = document.getElementById('rm-week').value.trim();
+  const assign = document.getElementById('rm-assign').value;
+  const tasks  = document.getElementById('rm-tasks').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  const start  = document.getElementById('rm-start').value;
+  const end    = document.getElementById('rm-end').value;
+  if(!week||!tasks.length){ showToast('Week label and tasks required.','error'); return; }
+
+  const rm = {week,assignTo:assign,tasks,start,end,createdBy:currentUser.uid};
+  const {DEMO_MODE,demoStore,db,collection,addDoc} = window._fb;
+  if(DEMO_MODE){
+    const r={id:'r'+Date.now(),...rm};
+    demoStore.roadmaps.push(r); allRoadmaps.push(r);
+    closeModal('modal-add-roadmap'); renderRoadmap();
+    showToast('Roadmap published!','success'); return;
+  }
+  const ref=await addDoc(collection(db,'roadmaps'),rm);
+  allRoadmaps.push({id:ref.id,...rm});
+  closeModal('modal-add-roadmap'); renderRoadmap(); showToast('Roadmap published!','success');
+}
+
+async function deleteRoadmap(id){
+  if(!confirm('Remove this roadmap?')) return;
+  const {DEMO_MODE,demoStore,db,doc,deleteDoc} = window._fb;
+  if(DEMO_MODE){
+    demoStore.roadmaps=demoStore.roadmaps.filter(r=>r.id!==id);
+    allRoadmaps=allRoadmaps.filter(r=>r.id!==id);
+    renderRoadmap(); return;
+  }
+  await deleteDoc(doc(db,'roadmaps',id));
+  allRoadmaps=allRoadmaps.filter(r=>r.id!==id); renderRoadmap();
+}
+
+// ── Hackathon CRUD ────────────────────────────────────────────────────────────
+async function saveHackathon(){
+  const name    = document.getElementById('hk-name').value.trim();
+  const date    = document.getElementById('hk-date').value;
+  const deadline= document.getElementById('hk-deadline').value;
+  const desc    = document.getElementById('hk-desc').value.trim();
+  const link    = document.getElementById('hk-link').value.trim();
+  const prize   = document.getElementById('hk-prize').value.trim();
+  if(!name){ showToast('Hackathon name required.','error'); return; }
+
+  const hk={name,date,deadline,desc,link,prize,postedBy:currentUser.uid};
+  const {DEMO_MODE,demoStore,db,collection,addDoc} = window._fb;
+  if(DEMO_MODE){
+    const h={id:'h'+Date.now(),...hk};
+    demoStore.hackathons.push(h); allHackathons.push(h);
+    closeModal('modal-add-hackathon'); renderHackathon();
+    showToast('Hackathon posted!','success'); return;
+  }
+  const ref=await addDoc(collection(db,'hackathons'),hk);
+  allHackathons.push({id:ref.id,...hk});
+  closeModal('modal-add-hackathon'); renderHackathon(); showToast('Hackathon posted!','success');
+}
+
+async function deleteHackathon(id){
+  const {DEMO_MODE,demoStore,db,doc,deleteDoc} = window._fb;
+  if(DEMO_MODE){
+    demoStore.hackathons=demoStore.hackathons.filter(h=>h.id!==id);
+    allHackathons=allHackathons.filter(h=>h.id!==id); renderHackathon(); return;
+  }
+  await deleteDoc(doc(db,'hackathons',id));
+  allHackathons=allHackathons.filter(h=>h.id!==id); renderHackathon();
+}
+
+// ── Reports ───────────────────────────────────────────────────────────────────
+async function submitReport(){
+  const done    = document.getElementById('rep-done').value.trim();
+  const challenges=document.getElementById('rep-challenges').value.trim();
+  const next    = document.getElementById('rep-next').value.trim();
+  if(!done){ showToast('Please fill in your accomplishments.','error'); return; }
+
+  const rep={uid:currentUser.uid,name:currentUser.name,email:currentUser.email,role:currentUser.role,
+             done,challenges,next,date:new Date().toLocaleDateString()};
+  const {DEMO_MODE,demoStore,db,collection,addDoc} = window._fb;
+  if(DEMO_MODE){
+    const r={id:'rep'+Date.now(),...rep};
+    demoStore.reports.push(r); allReports.push(r);
+    document.getElementById('rep-done').value='';
+    document.getElementById('rep-challenges').value='';
+    document.getElementById('rep-next').value='';
+    renderReports(); showToast('Report submitted!','success'); return;
+  }
+  const ref=await addDoc(collection(db,'reports'),rep);
+  allReports.push({id:ref.id,...rep});
+  document.getElementById('rep-done').value='';
+  document.getElementById('rep-challenges').value='';
+  document.getElementById('rep-next').value='';
+  renderReports(); showToast('Report submitted!','success');
+}
+
+// ── Profile – Skills / Courses ────────────────────────────────────────────────
+async function addSkill(){
+  const inp = document.getElementById('skill-input');
+  const s = inp.value.trim();
+  if(!s) return;
+  currentUser.skills = [...(currentUser.skills||[]),s];
+  inp.value='';
+  await saveProfileData(); renderProfile();
+}
+async function removeSkill(idx){
+  currentUser.skills.splice(idx,1);
+  await saveProfileData(); renderProfile();
+}
+async function addCourse(){
+  const name   = document.getElementById('course-name').value.trim();
+  const status = document.getElementById('course-status').value;
+  if(!name) return;
+  currentUser.courses = [...(currentUser.courses||[]),{name,status}];
+  document.getElementById('course-name').value='';
+  await saveProfileData(); renderProfile();
+}
+async function removeCourse(idx){
+  currentUser.courses.splice(idx,1);
+  await saveProfileData(); renderProfile();
+}
+async function saveProfileData(){
+  const {DEMO_MODE,demoStore,db,doc,updateDoc} = window._fb;
+  if(DEMO_MODE){
+    const m=demoStore.members.find(m=>m.uid===currentUser.uid);
+    if(m){ m.skills=currentUser.skills; m.courses=currentUser.courses; } return;
+  }
+  await updateDoc(doc(db,'members',currentUser.uid),{skills:currentUser.skills,courses:currentUser.courses});
+}
+
+// ── Change Password ───────────────────────────────────────────────────────────
+async function changePassword(){
+  const current = document.getElementById('cp-current').value;
+  const newPass = document.getElementById('cp-new').value;
+  const confirm = document.getElementById('cp-confirm').value;
+  const msgEl   = document.getElementById('cp-msg');
+
+  const showMsg = (text, ok) => {
+    msgEl.style.display = 'block';
+    msgEl.style.color = ok ? 'var(--accent2)' : 'var(--accent3)';
+    msgEl.innerHTML = (ok ? '✅ ' : '❌ ') + text;
+  };
+
+  if(!current||!newPass||!confirm){ showMsg('Please fill all three fields.', false); return; }
+  if(newPass.length < 6){ showMsg('New password must be at least 6 characters.', false); return; }
+  if(newPass !== confirm){ showMsg('New passwords do not match.', false); return; }
+
+  const {DEMO_MODE, auth, EmailAuthProvider, reauthenticateWithCredential, updatePassword} = window._fb;
+
+  if(DEMO_MODE){
+    showMsg('Password updated! (Demo mode — not persisted)', true);
+    document.getElementById('cp-current').value='';
+    document.getElementById('cp-new').value='';
+    document.getElementById('cp-confirm').value='';
+    return;
+  }
+
+  try{
+    const user = auth.currentUser;
+    // Re-authenticate first (Firebase requires this before password change)
+    const credential = EmailAuthProvider.credential(user.email, current);
+    await reauthenticateWithCredential(user, credential);
+    // Now update password
+    await updatePassword(user, newPass);
+    showMsg('Password changed successfully!', true);
+    document.getElementById('cp-current').value='';
+    document.getElementById('cp-new').value='';
+    document.getElementById('cp-confirm').value='';
+    showToast('Password updated successfully!','success');
+  } catch(e){
+    if(e.code==='auth/wrong-password'||e.code==='auth/invalid-credential'){
+      showMsg('Current password is incorrect.', false);
+    } else {
+      showMsg(friendlyError(e.code), false);
+    }
+  }
+}
+function openModal(id){ document.getElementById(id).classList.add('active'); }
+function closeModal(id){ document.getElementById(id).classList.remove('active'); }
+// Close on overlay click
+document.querySelectorAll('.modal-overlay').forEach(o=>{
+  o.addEventListener('click',e=>{ if(e.target===o) o.classList.remove('active'); });
+});
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+function showToast(msg,type='info'){
+  const c=document.getElementById('toast-container');
+  const icons={success:'fa-check-circle',error:'fa-exclamation-circle',info:'fa-info-circle'};
+  const d=document.createElement('div');
+  d.className=`toast ${type}`;
+  d.innerHTML=`<i class="fas ${icons[type]}" style="color:${type==='success'?'var(--accent2)':type==='error'?'var(--accent3)':'var(--accent)'}"></i>${msg}`;
+  c.appendChild(d);
+  setTimeout(()=>d.remove(),3500);
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function initials(name){ return (name||'?').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2); }
+
+function roleGradient(role){
+  const m={captain:'linear-gradient(135deg,#ffd166,#ffaa00)',
+           manager:'linear-gradient(135deg,#6c63ff,#9c95ff)',
+           vice:'linear-gradient(135deg,#00e5c0,#00b399)',
+           strategist:'linear-gradient(135deg,#ff6b6b,#cc4444)',
+           member:'linear-gradient(135deg,#545a7a,#3d4264)'};
+  return m[role]||m.member;
+}
+function roleLabel(r){
+  return {captain:'Captain',manager:'Team Manager',vice:'Vice Captain',strategist:'Strategist',member:'Member'}[r]||r;
+}
+function memberName(uid){ return allMembers.find(m=>m.uid===uid)?.name||uid; }
+function memberRole(uid){ return allMembers.find(m=>m.uid===uid)?.role||'member'; }
+function statusColor(s){ return {Pending:'var(--accent4)','In Progress':'var(--accent)',Completed:'var(--accent2)'}[s]||'#888'; }
+function prioColor(p){ return {High:'var(--accent3)',Medium:'var(--accent4)',Low:'var(--accent2)'}[p]||'#888'; }
+function emptyState(icon,msg){ return `<div class="empty-state"><i class="fas fa-${icon}"></i><p>${msg}</p></div>`; }
+function escHtml(s){ return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function friendlyError(code){
+  return {
+    'auth/wrong-password':'Incorrect password.',
+    'auth/user-not-found':'No account found with this email.',
+    'auth/email-already-in-use':'Email already registered.',
+    'auth/too-many-requests':'Too many attempts. Please try again later.',
+  }[code]||'Something went wrong. Please try again.';
+}
+
+// ── Responsive sidebar toggle ─────────────────────────────────────────────────
+function toggleSidebar(){ document.getElementById('sidebar').classList.toggle('open'); }
+
+window.addEventListener('resize',()=>{
+  const btn=document.getElementById('menu-btn');
+  btn.style.display=window.innerWidth<=768?'flex':'none';
+});
+if(window.innerWidth<=768) document.getElementById('menu-btn').style.display='flex';
+
+// Allow pressing Enter on login fields
+document.getElementById('login-password').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
+document.getElementById('login-email').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
+</script>
+</body>
+</html>
